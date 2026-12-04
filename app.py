@@ -99,7 +99,7 @@ if uploaded_file is not None:
         )
 
     # -------------------------------------------------
-    # 5. YOLOv8 Prediction
+    # 5. YOLOv26 Prediction
     # -------------------------------------------------
 
     if st.button("🔍 Detect Bird / Drone", type="primary"):
@@ -171,9 +171,9 @@ if uploaded_file is not None:
                     )
 
                     # YOLO annotated image (BGR to RGB)
-                   annotated_image = result.plot()
+                    annotated_image = result.plot()
                     # Convert BGR image to RGB without importing cv2
-                   annotated_image = annotated_image[:, :, ::-1]
+                    annotated_image = annotated_image[:, :, ::-1]
                     st.image(
                         annotated_image,
                         caption="YOLOv8 Detection with Bounding Boxes",
