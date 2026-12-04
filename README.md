@@ -51,4 +51,5 @@ streamlit run app.py
 Python, TensorFlow, Keras, CNN, MobileNetV2, YOLO26n, OpenCV, Google Colab.
 
 ##Author
-Aarti Vaibhav Mali
+
+-Aarti Vaibhav Mali
