@@ -1,8 +1,11 @@
 
-import streamlit as st
-from ultralytics import YOLO
-from PIL import Image, ImageDraw, ImageFont, ImageOps
 from pathlib import Path
+
+import streamlit as st
+import numpy as np
+from PIL import Image
+from ultralytics import YOLO
+
 
 # --------------------------------------------------
 # Page configuration
@@ -15,7 +18,7 @@ st.set_page_config(
 
 st.title("🦅 Bird vs Drone Detection")
 st.write(
-    "Upload an image to detect birds and drones using your trained YOLO26 model."
+    "Upload an image to detect whether it contains a Bird or a Drone."
 )
 
 # --------------------------------------------------
@@ -26,11 +29,10 @@ MODEL_PATH = Path(__file__).parent / "yolo26n.pt"
 
 @st.cache_resource
 def load_model():
-    """Load the trained YOLO26 model once and cache it."""
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Model file not found: {MODEL_PATH.name}. "
-            "Please add yolo26n.pt to your GitHub repository root."
+            "Upload yolo26n.pt to your GitHub repository root."
         )
 
     return YOLO(str(MODEL_PATH))
@@ -40,23 +42,17 @@ def load_model():
 # Load model
 # --------------------------------------------------
 try:
-    with st.spinner("Loading YOLO26 model..."):
-        model = load_model()
-
-    st.success("YOLO26 model loaded successfully!")
-
+    model = load_model()
+    st.success("YOLO26 model loaded successfully.")
 except Exception as error:
-    st.error("Unable to load the YOLO26 model.")
-    st.exception(error)
+    st.error(f"Could not load the YOLO model: {error}")
     st.stop()
 
 
 # --------------------------------------------------
-# Sidebar settings
+# User controls
 # --------------------------------------------------
-st.sidebar.header("Detection Settings")
-
-confidence = st.sidebar.slider(
+confidence = st.slider(
     "Confidence Threshold",
     min_value=0.10,
     max_value=1.00,
@@ -64,170 +60,120 @@ confidence = st.sidebar.slider(
     step=0.05
 )
 
-image_size = st.sidebar.select_slider(
+image_size = st.select_slider(
     "Image Size",
     options=[320, 416, 512, 640, 768, 1024],
     value=640
 )
 
-# --------------------------------------------------
-# Image upload
-# --------------------------------------------------
 uploaded_file = st.file_uploader(
-    "Choose an image",
-    type=["jpg", "jpeg", "png", "webp"]
+    "Upload an image",
+    type=["jpg", "jpeg", "png"]
 )
 
+
+# --------------------------------------------------
+# Prediction
+# --------------------------------------------------
 if uploaded_file is not None:
 
-    try:
-        image = Image.open(uploaded_file)
-        image = ImageOps.exif_transpose(image).convert("RGB")
+    image = Image.open(uploaded_file).convert("RGB")
+    image_array = np.array(image)
 
-        st.subheader("Uploaded Image")
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("Original Image")
         st.image(image, use_container_width=True)
 
-        if st.button("Detect Objects", type="primary"):
+    if st.button("Detect Objects", type="primary"):
 
-            with st.spinner("Detecting birds and drones..."):
+        with st.spinner("Detecting objects..."):
 
+            try:
                 results = model.predict(
-                    source=image,
+                    source=image_array,
                     conf=confidence,
                     imgsz=image_size,
-                    device="cpu",
                     verbose=False
                 )
 
-            result = results[0]
+                result = results[0]
 
-            # Create a copy for drawing detections
-            annotated_image = image.copy()
-            draw = ImageDraw.Draw(annotated_image)
-
-            detections = []
-
-            if result.boxes is not None:
-
-                for box in result.boxes:
-
-                    class_id = int(box.cls.item())
-                    score = float(box.conf.item())
-
-                    # Read class name from the trained model
-                    if isinstance(model.names, dict):
-                        class_name = model.names.get(
-                            class_id, str(class_id)
-                        )
-                    else:
-                        class_name = model.names[class_id]
-
-                    class_name = str(class_name).strip()
-
-                    x1, y1, x2, y2 = map(
-                        int, box.xyxy[0].tolist()
-                    )
-
-                    label = f"{class_name}: {score:.2%}"
-
-                    # Draw bounding box and label
-                    draw.rectangle(
-                        [x1, y1, x2, y2],
-                        outline="red",
-                        width=3
-                    )
-
-                    try:
-                        font = ImageFont.truetype(
-                            "DejaVuSans.ttf", 16
-                        )
-                    except OSError:
-                        font = ImageFont.load_default()
-
-                    text_box = draw.textbbox(
-                        (x1, y1), label, font=font
-                    )
-
-                    draw.rectangle(
-                        text_box,
-                        fill="red"
-                    )
-
-                    draw.text(
-                        (x1, y1),
-                        label,
-                        fill="white",
-                        font=font
-                    )
-
-                    detections.append({
-                        "Detected Object": class_name,
-                        "Confidence": f"{score:.2%}",
-                        "Confidence Score": round(score, 4)
-                    })
-
-            # ------------------------------------------
-            # Display results
-            # ------------------------------------------
-            st.subheader("Detection Results")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-                st.image(
-                    annotated_image,
-                    caption="YOLO26 Detection Output",
-                    use_container_width=True
+                # YOLO plot returns a BGR image.
+                # Reverse the channels to display it correctly with PIL.
+                annotated_array = result.plot()
+                annotated_image = Image.fromarray(
+                    annotated_array[:, :, ::-1]
                 )
 
-            with col2:
-                if detections:
-
-                    st.success(
-                        f"Detected {len(detections)} object(s)."
+                with col2:
+                    st.subheader("Detection Results")
+                    st.image(
+                        annotated_image,
+                        use_container_width=True
                     )
 
-                    for item in detections:
-                        st.markdown(
-                            f"**{item['Detected Object']}**"
-                        )
-                        st.metric(
-                            "Confidence",
-                            item["Confidence"]
-                        )
+                st.subheader("Prediction Details")
 
-                    st.subheader("Detection Summary")
+                if result.boxes is not None and len(result.boxes) > 0:
+
+                    detections = []
+
+                    for box in result.boxes:
+                        class_id = int(box.cls[0].item())
+                        score = float(box.conf[0].item())
+
+                        class_name = model.names[class_id]
+
+                        detections.append({
+                            "Detected Class": str(class_name),
+                            "Confidence": f"{score * 100:.2f}%"
+                        })
 
                     st.dataframe(
-                        [
-                            {
-                                "Object": item["Detected Object"],
-                                "Confidence": item["Confidence"]
-                            }
-                            for item in detections
-                        ],
+                        detections,
                         use_container_width=True,
                         hide_index=True
                     )
 
-                else:
-                    st.warning(
-                        "No objects detected. Try lowering the "
-                        "confidence threshold."
+                    detected_classes = sorted({
+                        item["Detected Class"]
+                        for item in detections
+                    })
+
+                    st.success(
+                        "Detected: " + ", ".join(detected_classes)
                     )
 
-    except Exception as error:
-        st.error("An error occurred while processing the image.")
-        st.exception(error)
+                    st.metric(
+                        "Total Objects Detected",
+                        len(detections)
+                    )
+
+                    average_confidence = (
+                        sum(
+                            float(item["Confidence"].replace("%", ""))
+                            for item in detections
+                        ) / len(detections)
+                    )
+
+                    st.metric(
+                        "Average Confidence",
+                        f"{average_confidence:.2f}%"
+                    )
+
+                else:
+                    st.warning(
+                        "No Bird or Drone detected. "
+                        "Try another image or lower the confidence threshold."
+                    )
+
+            except Exception as error:
+                st.error(f"Prediction failed: {error}")
 
 else:
     st.info("Please upload an image to begin detection.")
 
-# --------------------------------------------------
-# Footer
-# --------------------------------------------------
 st.divider()
-st.caption(
-    "Aerial Object Classification & Detection | "
-    "YOLO26 | Bird vs Drone"
-)
+st.caption("Bird vs Drone Detection | Powered by Ultralytics YOLO26")
