@@ -1,0 +1,8 @@
+{
+    "Selected_Model": "MobileNetV2_Transfer",
+    "Task": "Image Classification",
+    "Test_Accuracy": 0.976744,
+    "Precision": 0.976952,
+    "Recall": 0.975778,
+    "Macro_F1": 0.976343
+}
