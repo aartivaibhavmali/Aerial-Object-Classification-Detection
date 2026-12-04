@@ -1,6 +1,4 @@
-
 import streamlit as st
-import cv2
 import numpy as np
 from PIL import Image
 from ultralytics import YOLO
@@ -173,13 +171,10 @@ if uploaded_file is not None:
                     )
 
                     # YOLO annotated image (BGR to RGB)
-                    annotated_image = result.plot()
+                   annotated_image = result.plot()
 
-                    annotated_image = cv2.cvtColor(
-                        annotated_image,
-                        cv2.COLOR_BGR2RGB
-                    )
-
+                    # Convert BGR image to RGB without importing cv2
+                    annotated_image = annotated_image[:, :, ::-1]
                     st.image(
                         annotated_image,
                         caption="YOLOv8 Detection with Bounding Boxes",
@@ -238,5 +233,5 @@ else:
 st.divider()
 
 st.caption(
-    "Bird vs Drone Detection | Powered by Streamlit and YOLOv8"
+    "Bird vs Drone Detection | Powered by Streamlit and YOLOv26"
 )
