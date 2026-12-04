@@ -1,6 +1,5 @@
 import streamlit as st
 import traceback
-import cv2
 import numpy as np
 from PIL import Image
 from pathlib import Path
@@ -236,7 +235,7 @@ else:
 
                     st.image(
                         annotated_image,
-                        caption="YOLO26 Detection with Bounding Boxes",
+                        caption="Bird / Drone Detection",
                         use_container_width=True
                     )
 
