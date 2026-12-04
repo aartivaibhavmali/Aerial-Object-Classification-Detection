@@ -50,6 +50,6 @@ streamlit run app.py
 ## Technologies Used
 Python, TensorFlow, Keras, CNN, MobileNetV2, YOLO26n, OpenCV, Google Colab.
 
-##Author
+## Author
 
 -Aarti Vaibhav Mali
