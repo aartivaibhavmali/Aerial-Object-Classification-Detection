@@ -1,10 +1,22 @@
 
 import streamlit as st
 import numpy as np
-import pandas as pd
 from PIL import Image
-from ultralytics import YOLO
 from pathlib import Path
+
+# Diagnose OpenCV and Ultralytics imports
+try:
+    import cv2
+    st.write("OpenCV version:", cv2.__version__)
+
+    from ultralytics import YOLO
+    st.success("OpenCV and YOLO imported successfully!")
+
+except Exception as e:
+    st.error("Dependency loading failed:")
+    st.exception(e)
+    st.stop()
+
 
 # ==========================================
 # 1. PAGE CONFIGURATION
