@@ -1,12 +1,11 @@
 import streamlit as st
+import traceback
 import cv2
 import numpy as np
 from PIL import Image
 from pathlib import Path
 
 # Diagnose OpenCV and Ultralytics imports
-import traceback
-
 st.set_page_config(
     page_title="Bird vs Drone Detection",
     page_icon="🦅"
