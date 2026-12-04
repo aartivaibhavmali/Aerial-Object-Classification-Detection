@@ -1,15 +1,12 @@
-
 from pathlib import Path
-
 import streamlit as st
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from ultralytics import YOLO
 
 
-# --------------------------------------------------
-# Page configuration
-# --------------------------------------------------
+# ---------------- PAGE CONFIGURATION ----------------
+
 st.set_page_config(
     page_title="Bird vs Drone Detection",
     page_icon="🦅",
@@ -17,13 +14,11 @@ st.set_page_config(
 )
 
 st.title("🦅 Bird vs Drone Detection")
-st.write(
-    "Upload an image to detect whether it contains a Bird or a Drone."
-)
+st.write("AI-powered object detection using YOLO26")
 
-# --------------------------------------------------
-# Model configuration
-# --------------------------------------------------
+
+# ---------------- MODEL CONFIGURATION ----------------
+
 MODEL_PATH = Path(__file__).parent / "yolo26n.pt"
 
 
@@ -31,33 +26,37 @@ MODEL_PATH = Path(__file__).parent / "yolo26n.pt"
 def load_model():
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Model file not found: {MODEL_PATH.name}. "
-            "Upload yolo26n.pt to your GitHub repository root."
+            "yolo26n.pt is missing from the repository."
         )
 
     return YOLO(str(MODEL_PATH))
 
 
-# --------------------------------------------------
-# Load model
-# --------------------------------------------------
 try:
     model = load_model()
-    st.success("YOLO26 model loaded successfully.")
-except Exception as error:
-    st.error(f"Could not load the YOLO model: {error}")
+    st.success("YOLO26 model loaded successfully!")
+
+except Exception as e:
+    st.error(f"Model loading failed: {e}")
     st.stop()
 
 
-# --------------------------------------------------
-# User controls
-# --------------------------------------------------
+# ---------------- IMAGE UPLOAD ----------------
+
+uploaded_file = st.file_uploader(
+    "Upload Bird or Drone Image",
+    type=["jpg", "jpeg", "png"]
+)
+
+
+# ---------------- SETTINGS ----------------
+
 confidence = st.slider(
     "Confidence Threshold",
-    min_value=0.10,
-    max_value=1.00,
-    value=0.25,
-    step=0.05
+    0.10,
+    1.00,
+    0.25,
+    0.05
 )
 
 image_size = st.select_slider(
@@ -66,31 +65,69 @@ image_size = st.select_slider(
     value=640
 )
 
-uploaded_file = st.file_uploader(
-    "Upload an image",
-    type=["jpg", "jpeg", "png"]
-)
+
+# ---------------- DETECTION FUNCTION ----------------
+
+def draw_detections(image, result, model_names):
+
+    output_image = image.copy()
+    draw = ImageDraw.Draw(output_image)
+
+    detections = []
+
+    if result.boxes is None:
+        return output_image, detections
+
+    for box in result.boxes:
+
+        class_id = int(box.cls[0].item())
+        score = float(box.conf[0].item())
+
+        class_name = model_names[class_id]
+
+        x1, y1, x2, y2 = [
+            int(value) for value in box.xyxy[0].tolist()
+        ]
+
+        label = f"{class_name} {score * 100:.1f}%"
+
+        draw.rectangle(
+            [x1, y1, x2, y2],
+            outline="lime",
+            width=4
+        )
+
+        draw.text(
+            (x1, max(0, y1 - 20)),
+            label,
+            fill="lime"
+        )
+
+        detections.append({
+            "Detected Class": str(class_name),
+            "Confidence": round(score * 100, 2)
+        })
+
+    return output_image, detections
 
 
-# --------------------------------------------------
-# Prediction
-# --------------------------------------------------
+# ---------------- PREDICTION ----------------
+
 if uploaded_file is not None:
 
     image = Image.open(uploaded_file).convert("RGB")
-    image_array = np.array(image)
 
-    col1, col2 = st.columns(2)
+    st.subheader("Uploaded Image")
+    st.image(image, use_container_width=True)
 
-    with col1:
-        st.subheader("Original Image")
-        st.image(image, use_container_width=True)
-
-    if st.button("Detect Objects", type="primary"):
+    if st.button("Run Detection", type="primary"):
 
         with st.spinner("Detecting objects..."):
 
             try:
+
+                image_array = np.array(image)
+
                 results = model.predict(
                     source=image_array,
                     conf=confidence,
@@ -100,36 +137,24 @@ if uploaded_file is not None:
 
                 result = results[0]
 
-                # YOLO plot returns a BGR image.
-                # Reverse the channels to display it correctly with PIL.
-                annotated_array = result.plot()
-                annotated_image = Image.fromarray(
-                    annotated_array[:, :, ::-1]
+                annotated_image, detections = draw_detections(
+                    image,
+                    result,
+                    model.names
                 )
 
-                with col2:
-                    st.subheader("Detection Results")
-                    st.image(
-                        annotated_image,
-                        use_container_width=True
+                st.subheader("Detection Output")
+
+                st.image(
+                    annotated_image,
+                    use_container_width=True
+                )
+
+                if detections:
+
+                    st.success(
+                        f"{len(detections)} object(s) detected!"
                     )
-
-                st.subheader("Prediction Details")
-
-                if result.boxes is not None and len(result.boxes) > 0:
-
-                    detections = []
-
-                    for box in result.boxes:
-                        class_id = int(box.cls[0].item())
-                        score = float(box.conf[0].item())
-
-                        class_name = model.names[class_id]
-
-                        detections.append({
-                            "Detected Class": str(class_name),
-                            "Confidence": f"{score * 100:.2f}%"
-                        })
 
                     st.dataframe(
                         detections,
@@ -137,43 +162,37 @@ if uploaded_file is not None:
                         hide_index=True
                     )
 
-                    detected_classes = sorted({
-                        item["Detected Class"]
+                    average_confidence = np.mean([
+                        item["Confidence"]
                         for item in detections
-                    })
+                    ])
 
-                    st.success(
-                        "Detected: " + ", ".join(detected_classes)
-                    )
+                    col1, col2 = st.columns(2)
 
-                    st.metric(
-                        "Total Objects Detected",
+                    col1.metric(
+                        "Total Detections",
                         len(detections)
                     )
 
-                    average_confidence = (
-                        sum(
-                            float(item["Confidence"].replace("%", ""))
-                            for item in detections
-                        ) / len(detections)
-                    )
-
-                    st.metric(
+                    col2.metric(
                         "Average Confidence",
                         f"{average_confidence:.2f}%"
                     )
 
                 else:
+
                     st.warning(
-                        "No Bird or Drone detected. "
-                        "Try another image or lower the confidence threshold."
+                        "No objects detected. Try another image "
+                        "or lower the confidence threshold."
                     )
 
-            except Exception as error:
-                st.error(f"Prediction failed: {error}")
+            except Exception as e:
 
-else:
-    st.info("Please upload an image to begin detection.")
+                st.error(f"Detection failed: {e}")
+
 
 st.divider()
-st.caption("Bird vs Drone Detection | Powered by Ultralytics YOLO26")
+
+st.caption(
+    "Bird vs Drone Detection | Powered by YOLO26"
+)
