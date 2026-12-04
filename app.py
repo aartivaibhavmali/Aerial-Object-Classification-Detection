@@ -12,8 +12,6 @@ st.set_page_config(
 
 # Diagnose OpenCV
 try:
-    import cv2
-
     st.success(
         f"OpenCV loaded successfully: {cv2.__version__}"
     )
