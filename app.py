@@ -6,7 +6,17 @@ from pathlib import Path
 
 # Diagnose OpenCV and Ultralytics imports
 try:
+    import streamlit as st
+    import traceback
+
+try:
     import cv2
+    st.success(f"OpenCV loaded: {cv2.__version__}")
+
+except Exception:
+    st.error("OpenCV loading failed")
+    st.code(traceback.format_exc())
+    st.stop()
     st.write("OpenCV version:", cv2.__version__)
 
     from ultralytics import YOLO
