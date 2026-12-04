@@ -1,30 +1,38 @@
-
 import streamlit as st
 import numpy as np
 from PIL import Image
 from pathlib import Path
 
 # Diagnose OpenCV and Ultralytics imports
-try:
-    import streamlit as st
-    import traceback
+import traceback
 
+st.set_page_config(
+    page_title="Bird vs Drone Detection",
+    page_icon="🦅"
+)
+
+# Diagnose OpenCV
 try:
     import cv2
-    st.success(f"OpenCV loaded: {cv2.__version__}")
+
+    st.success(
+        f"OpenCV loaded successfully: {cv2.__version__}"
+    )
 
 except Exception:
     st.error("OpenCV loading failed")
     st.code(traceback.format_exc())
     st.stop()
-    st.write("OpenCV version:", cv2.__version__)
 
+# Diagnose Ultralytics
+try:
     from ultralytics import YOLO
-    st.success("OpenCV and YOLO imported successfully!")
 
-except Exception as e:
-    st.error("Dependency loading failed:")
-    st.exception(e)
+    st.success("Ultralytics YOLO imported successfully!")
+
+except Exception:
+    st.error("Ultralytics loading failed")
+    st.code(traceback.format_exc())
     st.stop()
 
 
