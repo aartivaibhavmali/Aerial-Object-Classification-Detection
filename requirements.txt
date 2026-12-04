@@ -1,4 +1,6 @@
 streamlit
+tensorflow-cpu==2.16.1
 ultralytics-opencv-headless
-numpy
+numpy==1.26.4
+pandas
 Pillow
