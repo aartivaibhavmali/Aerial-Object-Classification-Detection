@@ -1,8 +1,5 @@
 streamlit
-tensorflow
 ultralytics
-numpy
-pandas
-pillow
 opencv-python-headless
-matplotlib
+pillow
+numpy
