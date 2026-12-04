@@ -2,7 +2,7 @@
 import streamlit as st
 import numpy as np
 import pandas as pd
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 from ultralytics import YOLO
 from pathlib import Path
 
